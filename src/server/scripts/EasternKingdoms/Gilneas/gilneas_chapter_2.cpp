@@ -62,6 +62,7 @@ enum HorridAbomination
     SPELL_HORRID_ABOMINATION_EXPLOSION  = 68560,
     SPELL_RESTITCHING                   = 68864,
 
+    NPC_HORRID_ABOMINATION              = 36231,
     QUEST_HORRID_ABOMINATION_CREDIT     = 36233,
 
     SAY_KEG_PLACED                      = 0,
@@ -680,6 +681,24 @@ class spell_gilneas_drowning_vehicle_exit_dummy : public SpellScript
     }
 };
 
+// 69094 Throw Keg
+class spell_gilneas_throw_keg : public SpellScript
+{
+    SpellCastResult CheckTarget()
+    {
+        Unit* target = GetExplTargetUnit();
+        if (!target || target == GetCaster() || target->GetEntry() != NPC_HORRID_ABOMINATION)
+            return SPELL_FAILED_BAD_TARGETS;
+
+        return SPELL_CAST_OK;
+    }
+
+    void Register() override
+    {
+        OnCheckCast.Register(&spell_gilneas_throw_keg::CheckTarget);
+    }
+};
+
 class at_gasping_for_breath : public AreaTriggerScript
 {
 public:
@@ -715,5 +734,6 @@ void AddSC_gilneas_chapter_2()
     RegisterSpellScript(spell_gilneas_worgen_intro_completion);
     RegisterSpellScript(spell_gilneas_save_drowning_milita_effect);
     RegisterSpellScript(spell_gilneas_drowning_vehicle_exit_dummy);
+    RegisterSpellScript(spell_gilneas_throw_keg);
     new at_gasping_for_breath();
 }
