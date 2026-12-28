@@ -1,0 +1,93 @@
+name: trinitycore-ctm
+
+x-trinity-image: &trinity-image
+  image: trinitycore-ctm:local
+  build:
+    context: .
+    dockerfile: apps/docker/Dockerfile
+    args:
+      USER_ID: ${TC_UID:-1000}
+      GROUP_ID: ${TC_GID:-1000}
+
+services:
+  tc-database:
+    container_name: tc-database
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_ROOT_HOST: "%"
+    command: --max_allowed_packet=256M
+    volumes:
+      - tc-database:/var/lib/mysql
+    ports:
+      - "${TC_DB_PORT:-3306}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -ppassword --silent"]
+      interval: 5s
+      timeout: 10s
+      retries: 40
+
+  tc-db-init:
+    container_name: tc-db-init
+    image: mysql:8.4
+    restart: "no"
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+    volumes:
+      - ./sql:/sql:ro
+      - ./apps/docker/db-init.sh:/db-init.sh:ro
+    entrypoint: ["/bin/bash", "/db-init.sh"]
+    depends_on:
+      tc-database:
+        condition: service_healthy
+
+  tc-authserver:
+    <<: *trinity-image
+    container_name: tc-authserver
+    restart: unless-stopped
+    environment:
+      TC_COMPONENT: authserver
+    ports:
+      - "${TC_AUTH_PORT:-3724}:3724"
+    volumes:
+      - ./env/etc:/trinity/etc
+      - ./env/logs:/trinity/logs
+    depends_on:
+      tc-db-init:
+        condition: service_completed_successfully
+
+  tc-worldserver:
+    <<: *trinity-image
+    container_name: tc-worldserver
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    environment:
+      TC_COMPONENT: worldserver
+    ports:
+      - "${TC_WORLD_PORT:-8085}:8085"
+      - "${TC_INSTANCE_PORT:-8086}:8086"
+    volumes:
+      - ./env/etc:/trinity/etc
+      - ./env/logs:/trinity/logs
+      - ./data:/trinity/data:ro
+      - ./sql:/trinity/src/sql:ro
+    depends_on:
+      tc-db-init:
+        condition: service_completed_successfully
+
+  tc-tools:
+    <<: *trinity-image
+    profiles: ["tools"]
+    container_name: tc-tools
+    entrypoint: ["/bin/bash"]
+    working_dir: /data
+    environment:
+      MMAP_THREADS: ${MMAP_THREADS:-8}
+    volumes:
+      - ${TC_CLIENT_DIR:-../client}:/client:ro
+      - ./data:/data
+
+volumes:
+  tc-database:

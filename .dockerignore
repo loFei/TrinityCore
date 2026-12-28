@@ -1,0 +1,7 @@
+build
+build-*
+env
+data
+sql
+*.7z
+TDB_full_*.sql

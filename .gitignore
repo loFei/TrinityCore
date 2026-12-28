@@ -22,3 +22,8 @@ nbproject/*
 .vscode
 cmake-build-*/
 .vs
+
+# local docker deployment
+/env/
+/data/
+/sql/tdb/
