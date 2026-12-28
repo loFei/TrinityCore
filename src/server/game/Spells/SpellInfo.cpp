@@ -3144,6 +3144,9 @@ void SpellInfo::_LoadImmunityInfo()
                 break;
             case 49039: // Lichborne, don't allow normal stuns
                 break;
+            case 70797: // Belysra's Talisman, usable while frozen by Freezing Trap (70794)
+                _allowedMechanicMask |= (1 << MECHANIC_STUN) | (1 << MECHANIC_FREEZE);
+                break;
             default:
                 _allowedMechanicMask |= (1 << MECHANIC_STUN);
                 break;

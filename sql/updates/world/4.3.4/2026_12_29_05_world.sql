@@ -1,36 +1,42 @@
--- SmartAI waypoint paths live in `waypoints` (entry = path id), not `waypoint_data`.
--- Move the Exodus carriage route so action 53 (WP_START path 2443801) is loaded.
-DELETE FROM `waypoints` WHERE `entry` = 2443801;
-INSERT INTO `waypoints` (`entry`, `pointid`, `position_x`, `position_y`, `position_z`) VALUES
-(2443801, 1, -1681.45, 2508.27, 97.84),
-(2443801, 2, -1695.46, 2486.82, 92.64),
-(2443801, 3, -1704.99, 2468.26, 84.84),
-(2443801, 4, -1698.38, 2447.65, 80.77),
-(2443801, 5, -1698.42, 2432.73, 76.52),
-(2443801, 6, -1725.88, 2390.50, 60.80),
-(2443801, 7, -1735.64, 2362.27, 63.15),
-(2443801, 8, -1745.18, 2343.69, 67.34),
-(2443801, 9, -1746.53, 2329.92, 69.60),
-(2443801, 10, -1757.21, 2300.38, 75.77),
-(2443801, 11, -1776.38, 2271.80, 82.11),
-(2443801, 12, -1799.38, 2251.48, 87.64),
-(2443801, 13, -1826.19, 2238.05, 89.31),
-(2443801, 14, -1868.50, 2174.60, 89.31),
-(2443801, 15, -1872.45, 2135.71, 89.31),
-(2443801, 16, -1872.96, 2075.18, 89.31),
-(2443801, 17, -1881.14, 2046.58, 89.31),
-(2443801, 18, -1885.72, 2019.56, 89.31),
-(2443801, 19, -1876.85, 1970.16, 89.17),
-(2443801, 20, -1878.35, 1921.33, 89.13),
-(2443801, 21, -1890.52, 1904.26, 89.15),
-(2443801, 22, -1990.23, 1901.42, 89.28),
-(2443801, 23, -2036.81, 1914.56, 83.23),
-(2443801, 24, -2061.07, 1905.41, 73.95),
-(2443801, 25, -2093.23, 1881.99, 53.77),
-(2443801, 26, -2103.06, 1870.42, 46.52),
-(2443801, 27, -2122.61, 1831.95, 29.18),
-(2443801, 28, -2146.32, 1814.97, 19.03),
-(2443801, 29, -2186.33, 1808.11, 12.11),
-(2443801, 30, -2217.77, 1809.60, 11.78);
+-- Gilneas: Exodus (24438) - give the stagecoach its two horses.
+-- Harness 43336 (model 33314) becomes the moving root vehicle:
+--   seat 0/1 = Stagecoach Horse (43338)
+--   seat 2   = Stagecoach Carriage (44928)
+-- The carriage is auto-attached by vehicle_template_accessory and stays
+-- spellclickable; boarding it signals the harness to start the route.
 
-DELETE FROM `waypoint_data` WHERE `id` = 2443801;
+UPDATE `creature_template`
+SET `VehicleId` = 958, `AIName` = 'SmartAI', `ScriptName` = ''
+WHERE `entry` = 43336;
+
+-- Harness needs spellclick data so vehicle_template_accessory can install
+-- its accessories (the accessory casts 46598 on the harness).
+DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` IN (43336, 44928);
+INSERT INTO `npc_spellclick_spells` (`npc_entry`, `spell_id`, `cast_flags`, `user_type`) VALUES
+(43336, 46598, 1, 0),
+(44928, 46598, 1, 0);
+
+DELETE FROM `vehicle_template_accessory` WHERE `entry` = 43336;
+INSERT INTO `vehicle_template_accessory`
+(`entry`, `accessory_entry`, `seat_id`, `minion`, `description`, `summontype`, `summontimer`) VALUES
+(43336, 43338, 0, 1, 'Stagecoach Harness - Horse', 8, 0),
+(43336, 43338, 1, 1, 'Stagecoach Harness - Horse', 8, 0),
+(43336, 44928, 2, 1, 'Stagecoach Harness - Carriage', 8, 0);
+
+-- Replace the lone static carriage spawn with the harness rig at the same spot;
+-- phase 183 is inherited by the auto-installed horses and carriage.
+UPDATE `creature`
+SET `id` = 43336, `modelid` = 0, `equipment_id` = 0
+WHERE `guid` = 219213;
+
+DELETE FROM `smart_scripts` WHERE `source_type` = 0 AND `entryorguid` IN (43336, 44928);
+INSERT INTO `smart_scripts`
+(`entryorguid`, `source_type`, `id`, `link`, `event_type`, `event_phase_mask`, `event_chance`, `event_flags`,
+ `event_param1`, `event_param2`, `event_param3`, `event_param4`, `event_param5`,
+ `action_type`, `action_param1`, `action_param2`, `action_param3`, `action_param4`, `action_param5`, `action_param6`,
+ `target_type`, `target_param1`, `target_param2`, `target_param3`, `target_x`, `target_y`, `target_z`, `target_o`, `comment`)
+VALUES
+(44928, 0, 0, 0, 27, 0, 100, 0, 0, 0, 0, 0, 0, 33, 44928, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 'Exodus carriage - on passenger boarded - credit Carriage boarded'),
+(44928, 0, 1, 0, 27, 0, 100, 0, 0, 0, 0, 0, 0, 45, 1, 1, 0, 0, 0, 0, 19, 43336, 50, 0, 0, 0, 0, 0, 'Exodus carriage - on passenger boarded - signal harness to drive'),
+(43336, 0, 0, 0, 38, 0, 100, 0, 1, 1, 0, 0, 0, 53, 1, 2443801, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Exodus harness - on carriage signal - start ride path'),
+(43336, 0, 1, 0, 58, 0, 100, 0, 0, 0, 0, 0, 0, 41, 1500, 60, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Exodus harness - on waypoint path ended - despawn and eject player');
