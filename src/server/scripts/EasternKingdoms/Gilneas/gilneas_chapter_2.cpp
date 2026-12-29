@@ -51,6 +51,42 @@ struct go_gilneas_invasion_camera : public GameObjectAI
     }
 };
 
+enum EmberstoneMine
+{
+    QUEST_LIBERATION_DAY     = 24575,
+    ITEM_SLAVERS_KEY         = 49881,
+    NPC_ENSLAVED_VILLAGER    = 37694
+};
+
+struct go_gilneas_ball_and_chain : public GameObjectAI
+{
+    go_gilneas_ball_and_chain(GameObject* go) : GameObjectAI(go) { }
+
+    bool OnReportUse(Player* player) override
+    {
+        if (me->HasFlag(GAMEOBJECT_FLAGS, GO_FLAG_IN_USE))
+            return true;
+
+        if (player->GetQuestStatus(QUEST_LIBERATION_DAY) != QUEST_STATUS_INCOMPLETE ||
+            !player->HasItemCount(ITEM_SLAVERS_KEY))
+            return false;
+
+        Creature* villager = me->FindNearestCreature(NPC_ENSLAVED_VILLAGER, 5.0f, true);
+        if (!villager)
+            return false;
+
+        player->DestroyItemCount(ITEM_SLAVERS_KEY, 1, true);
+        me->Use(player);
+
+        // Freed villager runs away and disappears; one Ball and Chain frees one villager.
+        villager->SetStandState(UNIT_STAND_STATE_STAND);
+        villager->SetWalk(false);
+        villager->GetMotionMaster()->MoveRandom(8.0f);
+        villager->DespawnOrUnsummon(Seconds(3));
+        return true;
+    }
+};
+
 enum HorridAbomination
 {
     // Horrid Abomination
@@ -723,6 +759,7 @@ void AddSC_gilneas_chapter_2()
 {
     using namespace Gilneas::Chapter2;
     RegisterGameObjectAI(go_gilneas_invasion_camera);
+    RegisterGameObjectAI(go_gilneas_ball_and_chain);
     RegisterCreatureAI(npc_gilneas_horrid_abomination);
     RegisterCreatureAI(npc_gilneas_save_the_children);
     RegisterCreatureAI(npc_gilneas_forsaken_catapult);

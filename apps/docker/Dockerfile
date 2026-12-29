@@ -4,7 +4,7 @@ ARG UBUNTU_VERSION=22.04
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
-ARG BUILD_JOBS=8
+ARG BUILD_JOBS
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -29,7 +29,7 @@ RUN cmake /trinity/src -G Ninja \
         -DWITH_WARNINGS=0 \
         -DWITH_COREDEBUG=0 \
         -DBUILD_TESTING=0 \
-    && cmake --build . -j "${BUILD_JOBS}" \
+    && cmake --build . -j "${BUILD_JOBS:-$(nproc)}" \
     && cmake --install . \
     && mkdir -p /trinity/ref/etc \
     && cp /trinity/etc/*.conf.dist /trinity/ref/etc/
